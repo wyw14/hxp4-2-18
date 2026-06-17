@@ -406,6 +406,123 @@ body {
   100% { transform: scale(1); }
 }
 
+.records-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.record-item {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 14px;
+  transition: all 0.2s ease;
+}
+
+.record-item.active-level {
+  border-color: rgba(126, 217, 87, 0.4);
+  background: rgba(126, 217, 87, 0.05);
+}
+
+.record-level {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.record-level-num {
+  font-size: 14px;
+  font-weight: 600;
+  color: #e0e0e0;
+}
+
+.record-stars {
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+.record-stars-empty {
+  font-size: 12px;
+  color: #8a8a9a;
+  letter-spacing: 0;
+}
+
+.record-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.record-details-empty {
+  display: flex;
+  justify-content: center;
+  font-size: 12px;
+  color: #6a6a7a;
+  padding: 4px 0;
+}
+
+.record-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 8px;
+}
+
+.record-detail-label {
+  font-size: 11px;
+  color: #8a8a9a;
+  margin-bottom: 2px;
+}
+
+.record-detail-value {
+  font-size: 15px;
+  font-weight: bold;
+  color: #7ed957;
+}
+
+.record-footer {
+  text-align: center;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.record-time {
+  font-size: 11px;
+  color: #8a8a9a;
+}
+
+.btn-clear-records {
+  width: 100%;
+  margin-bottom: 24px;
+}
+
+.new-record-badge {
+  background: linear-gradient(135deg, rgba(255, 235, 59, 0.2), rgba(255, 152, 0, 0.2));
+  border: 1px solid rgba(255, 235, 59, 0.4);
+  color: #ffeb3b;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 16px;
+  animation: pulse 1.5s ease infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(255, 235, 59, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 15px 5px rgba(255, 235, 59, 0.1);
+  }
+}
+
 @media (max-width: 960px) {
   .game-container {
     flex-direction: column;

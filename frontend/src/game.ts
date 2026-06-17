@@ -1,5 +1,5 @@
 import './styles.css';
-import { GameState, HexCoord, HexType } from './types';
+import { GameState, HexCoord, HexType, LevelRecord, LevelRecords } from './types';
 import { HexGridRenderer } from './hexGrid';
 import { createGame, getGame, extendMycelium, undoMove, resetGame, findPath } from './api';
 import { coordKey, findPathAStar, PixelCoord } from './hexUtils';
@@ -11,6 +11,8 @@ interface GameUI {
   panelContainer: HTMLElement;
 }
 
+const STORAGE_KEY = 'fungi_level_records';
+
 export class FungiGame {
   private ui: GameUI;
   private gameState: GameState | null = null;
@@ -21,6 +23,8 @@ export class FungiGame {
   private messageTimeout: any = null;
   private isProcessing = false;
   private previewPathCoord: HexCoord | null = null;
+  private gameStartTime: number = 0;
+  private levelRecords: LevelRecords = {};
 
   constructor() {
     const hexContainer = document.getElementById('hex-container')!;
@@ -35,7 +39,56 @@ export class FungiGame {
       onCellHover: (coord, pixel) => this.handleCellHover(coord, pixel),
     });
 
+    this.loadLevelRecords();
     this.initUI();
+  }
+
+  private loadLevelRecords(): void {
+    try {
+      const data = localStorage.getItem(STORAGE_KEY);
+      if (data) {
+        this.levelRecords = JSON.parse(data);
+      }
+    } catch (e) {
+      this.levelRecords = {};
+    }
+  }
+
+  private saveLevelRecords(): void {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.levelRecords));
+    } catch (e) {
+      console.warn('Failed to save level records:', e);
+    }
+  }
+
+  private clearLevelRecords(): void {
+    this.levelRecords = {};
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {
+      console.warn('Failed to clear level records:', e);
+    }
+  }
+
+  private formatTime(ms: number): string {
+    const totalSeconds = Math.floor(ms / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    if (minutes > 0) {
+      return `${minutes}分${seconds}秒`;
+    }
+    return `${seconds}秒`;
+  }
+
+  private formatDate(timestamp: number): string {
+    const date = new Date(timestamp);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    return `${year}-${month}-${day} ${hours}:${minutes}`;
   }
 
   private initUI(): void {
@@ -71,7 +124,12 @@ export class FungiGame {
 
       const controlsSection = this.createControlsSection();
       this.ui.panelContainer.appendChild(controlsSection);
+    }
 
+    const recordsSection = this.createRecordsSection();
+    this.ui.panelContainer.appendChild(recordsSection);
+
+    if (this.gameState) {
       const legendSection = this.createLegendSection();
       this.ui.panelContainer.appendChild(legendSection);
     }
@@ -189,6 +247,77 @@ export class FungiGame {
     return section;
   }
 
+  private createRecordsSection(): HTMLElement {
+    const section = document.createElement('div');
+    section.innerHTML = `<div class="section-title">关卡评分档案</div>`;
+
+    const recordsList = document.createElement('div');
+    recordsList.className = 'records-list';
+
+    let hasAnyRecord = false;
+    for (let i = 1; i <= 5; i++) {
+      const record = this.levelRecords[i];
+      const recordItem = document.createElement('div');
+      recordItem.className = `record-item${i === this.selectedLevel ? ' active-level' : ''}`;
+
+      if (record) {
+        hasAnyRecord = true;
+        const starsHtml = '⭐'.repeat(record.bestStars) + '☆'.repeat(3 - record.bestStars);
+        recordItem.innerHTML = `
+          <div class="record-level">
+            <span class="record-level-num">第 ${i} 关</span>
+            <span class="record-stars">${starsHtml}</span>
+          </div>
+          <div class="record-details">
+            <div class="record-detail">
+              <span class="record-detail-label">最佳步数</span>
+              <span class="record-detail-value">${record.bestSteps}</span>
+            </div>
+            <div class="record-detail">
+              <span class="record-detail-label">最短用时</span>
+              <span class="record-detail-value">${this.formatTime(record.bestTime)}</span>
+            </div>
+          </div>
+          <div class="record-footer">
+            <span class="record-time">最近通关: ${this.formatDate(record.lastClearTime)}</span>
+          </div>
+        `;
+      } else {
+        recordItem.innerHTML = `
+          <div class="record-level">
+            <span class="record-level-num">第 ${i} 关</span>
+            <span class="record-stars record-stars-empty">未通关</span>
+          </div>
+          <div class="record-details record-details-empty">
+            <span>暂无通关记录</span>
+          </div>
+        `;
+      }
+
+      recordsList.appendChild(recordItem);
+    }
+
+    section.appendChild(recordsList);
+
+    if (hasAnyRecord) {
+      const clearBtn = document.createElement('button');
+      clearBtn.className = 'btn btn-danger btn-clear-records';
+      clearBtn.innerHTML = '🗑️ 清空所有记录';
+      clearBtn.onclick = () => this.handleClearRecords();
+      section.appendChild(clearBtn);
+    }
+
+    return section;
+  }
+
+  private handleClearRecords(): void {
+    if (confirm('确定要清空所有关卡评分记录吗？此操作不可恢复！')) {
+      this.clearLevelRecords();
+      this.showMessage('已清空所有关卡记录', 'info');
+      this.renderPanel();
+    }
+  }
+
   private createLegendSection(): HTMLElement {
     const section = document.createElement('div');
     section.innerHTML = `<div class="section-title">图例说明</div>`;
@@ -231,6 +360,8 @@ export class FungiGame {
     const steps = this.gameState!.steps;
     const optimal = this.gameState!.optimalSteps;
     const ratio = steps / optimal;
+    const clearTime = Date.now();
+    const usedTime = this.gameStartTime > 0 ? clearTime - this.gameStartTime : 0;
 
     let stars = 3;
     let starText = '⭐⭐⭐';
@@ -241,6 +372,27 @@ export class FungiGame {
       stars = 2;
       starText = '⭐⭐☆';
     }
+
+    const level = this.selectedLevel;
+    const existingRecord = this.levelRecords[level];
+    let isNewBestSteps = !existingRecord || steps < existingRecord.bestSteps;
+    let isNewBestTime = !existingRecord || usedTime < existingRecord.bestTime;
+    let isNewBestStars = !existingRecord || stars > existingRecord.bestStars;
+
+    const newRecord: LevelRecord = {
+      bestSteps: existingRecord ? Math.min(existingRecord.bestSteps, steps) : steps,
+      bestTime: existingRecord ? Math.min(existingRecord.bestTime, usedTime) : usedTime,
+      bestStars: existingRecord ? Math.max(existingRecord.bestStars, stars) : stars,
+      lastClearTime: clearTime,
+    };
+    this.levelRecords[level] = newRecord;
+    this.saveLevelRecords();
+
+    const newRecords: string[] = [];
+    if (isNewBestSteps) newRecords.push('最佳步数');
+    if (isNewBestTime) newRecords.push('最短用时');
+    if (isNewBestStars) newRecords.push('最高星级');
+    const newRecordText = newRecords.length > 0 ? `🏆 新纪录: ${newRecords.join('、')}!` : '';
 
     modal.innerHTML = `
       <div class="win-modal-content">
@@ -255,7 +407,16 @@ export class FungiGame {
             <div class="win-stat-label">最优步数</div>
             <div class="win-stat-value">${optimal}</div>
           </div>
+          <div class="win-stat">
+            <div class="win-stat-label">用时</div>
+            <div class="win-stat-value">${this.formatTime(usedTime)}</div>
+          </div>
+          <div class="win-stat">
+            <div class="win-stat-label">星级</div>
+            <div class="win-stat-value">${stars}⭐</div>
+          </div>
         </div>
+        ${newRecordText ? `<div class="new-record-badge">${newRecordText}</div>` : ''}
         <div style="color: #8a8a9a; font-size: 13px; margin-bottom: 24px;">
           ${stars === 3 ? '完美！你找到了最优解！' : stars === 2 ? '表现不错，还能更优！' : '再接再厉，寻找更短的路径！'}
         </div>
@@ -291,6 +452,7 @@ export class FungiGame {
     try {
       this.gameState = await createGame(level);
       this.hexGrid.setGameState(this.gameState);
+      this.gameStartTime = Date.now();
       this.showMessage(`第 ${level} 关开始！连接所有腐木营养源`, 'success');
       this.renderPanel();
     } catch (e) {

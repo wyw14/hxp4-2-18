@@ -38,3 +38,12 @@ export interface ApiResponse<T = void> {
   data?: T;
   error?: string;
 }
+
+export interface LevelRecord {
+  bestSteps: number;
+  bestTime: number;
+  bestStars: number;
+  lastClearTime: number;
+}
+
+export type LevelRecords = Record<number, LevelRecord>;
